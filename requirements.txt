@@ -1,0 +1,12 @@
+Flask
+tensorflow
+keras
+numpy
+pillow
+opencv-python
+h5py
+matplotlib
+scikit-learn
+requests
+reportlab
+scipy

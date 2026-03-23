@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkinSense AI | Skin Analysis</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- Ambient background -->
+<div class="aura-bg">
+    <div class="aura aura-1"></div>
+    <div class="aura aura-2"></div>
+    <div class="aura aura-3"></div>
+</div>
+
+<!-- ══════════════════════════════════════
+     HISTORY DRAWER
+════════════════════════════════════════ -->
+<div id="historyOverlay" class="history-overlay" onclick="closeHistory()"></div>
+<aside id="historyDrawer" class="history-drawer">
+    <div class="drawer-header">
+        <h3><i class="fas fa-clock-rotate-left"></i> Analysis History</h3>
+        <button onclick="closeHistory()" class="close-drawer"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div id="historyList" class="history-list">
+        <div class="empty-history">
+            <i class="fas fa-image"></i>
+            <p>No analyses yet</p>
+        </div>
+    </div>
+</aside>
+
+<!-- ══════════════════════════════════════
+     CAMERA MODAL
+════════════════════════════════════════ -->
+<div id="cameraModal" class="modal-overlay hidden">
+    <div class="camera-modal">
+        <div class="camera-modal-header">
+            <h3><i class="fas fa-camera"></i> Take a Photo</h3>
+            <button onclick="closeCamera()" class="close-drawer"><i class="fas fa-xmark"></i></button>
+        </div>
+        <div class="camera-preview-wrap">
+            <video id="cameraVideo" autoplay playsinline></video>
+            <canvas id="cameraCanvas" class="hidden"></canvas>
+            <div class="camera-frame-overlay">
+                <div class="face-guide"></div>
+            </div>
+        </div>
+        <p class="camera-hint"><i class="fas fa-circle-info"></i> Position your face in the oval and ensure good lighting</p>
+        <button id="captureBtn" class="capture-btn" onclick="capturePhoto()">
+            <span class="capture-ring"></span>
+            <i class="fas fa-camera"></i>
+        </button>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MAIN APP
+════════════════════════════════════════ -->
+<div class="main-container">
+
+    <!-- Header -->
+    <header class="app-header">
+        <div class="logo-wrap">
+            <div class="logo-icon"><i class="fas fa-spa"></i></div>
+            <div>
+                <h1>SkinSense <span>AI</span></h1>
+                <p class="tagline">Dermatologist-grade skin analysis</p>
+            </div>
+        </div>
+        <button class="history-btn" onclick="openHistory()">
+            <i class="fas fa-clock-rotate-left"></i>
+            <span>History</span>
+        </button>
+    </header>
+
+    <!-- Glass card -->
+    <div class="glass-card">
+
+        <!-- ── UPLOAD VIEW ── -->
+        <div id="uploadView" class="view upload-view active">
+            <div class="upload-options">
+                <!-- Upload -->
+                <div class="option-card" onclick="document.getElementById('imageInput').click()">
+                    <div class="option-icon"><i class="fas fa-upload"></i></div>
+                    <h4>Upload Photo</h4>
+                    <p>Choose from your gallery</p>
+                    <input type="file" id="imageInput" accept="image/*" class="hidden">
+                </div>
+                <!-- Camera -->
+                <div class="option-divider"><span>or</span></div>
+                <div class="option-card" onclick="openCamera()">
+                    <div class="option-icon camera"><i class="fas fa-camera"></i></div>
+                    <h4>Use Camera</h4>
+                    <p>Take a live photo</p>
+                </div>
+            </div>
+            <p class="upload-note"><i class="fas fa-shield-halved"></i> Your photo is analyzed locally and never shared</p>
+        </div>
+
+        <!-- ── RESULT VIEW ── -->
+        <div id="resultView" class="view result-view">
+
+            <!-- Top bar -->
+            <div class="result-topbar">
+                <button class="back-btn" onclick="resetToUpload()">
+                    <i class="fas fa-arrow-left"></i> New Analysis
+                </button>
+                <div id="resultTimestamp" class="result-timestamp"></div>
+                <button id="downloadBtn" class="download-btn hidden" onclick="downloadReport()">
+                    <i class="fas fa-file-arrow-down"></i> Download Report
+                </button>
+            </div>
+
+            <!-- Two columns -->
+            <div class="result-grid">
+
+                <!-- Left: image + confidence -->
+                <div class="left-panel">
+                    <div class="image-frame">
+                        <img id="previewImg" src="" alt="Skin Preview">
+                        <div id="scanLine" class="scan-line"></div>
+                        <div id="skinTypeBadge" class="skin-type-badge hidden"></div>
+                    </div>
+
+                    <!-- Confidence bars -->
+                    <div id="confidenceSection" class="confidence-section hidden">
+                        <h5>Confidence Scores</h5>
+                        <div id="confidenceBars"></div>
+                    </div>
+                </div>
+
+                <!-- Right: data -->
+                <div class="right-panel">
+                    <div id="analyzeState" class="analyze-state">
+                        <div class="status-pill">
+                            <span id="statusDot" class="dot"></span>
+                            <span id="statusText">Ready to Analyze</span>
+                        </div>
+                        <h2 id="skinTypeDisplay">—</h2>
+                        <p id="skinDesc" class="skin-desc"></p>
+                        <button id="analyzeBtn" class="analyze-btn" onclick="analyzeImage()">
+                            <i class="fas fa-wand-sparkles"></i> Analyze Skin
+                        </button>
+                    </div>
+
+                    <!-- After result -->
+                    <div id="resultDetail" class="result-detail hidden">
+
+                        <!-- Tabs -->
+                        <div class="tabs">
+                            <button class="tab active" onclick="switchTab('routine')">Routine</button>
+                            <button class="tab" onclick="switchTab('tips')">Tips</button>
+                            <button class="tab" onclick="switchTab('products')">Products</button>
+                        </div>
+
+                        <!-- Routine tab -->
+                        <div id="tab-routine" class="tab-content active">
+                            <div class="routine-grid">
+                                <div class="routine-col">
+                                    <div class="routine-label morning"><i class="fas fa-sun"></i> Morning</div>
+                                    <ul id="morningRoutine" class="routine-list"></ul>
+                                </div>
+                                <div class="routine-col">
+                                    <div class="routine-label night"><i class="fas fa-moon"></i> Night</div>
+                                    <ul id="nightRoutine" class="routine-list"></ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tips tab -->
+                        <div id="tab-tips" class="tab-content">
+                            <div class="tips-grid">
+                                <div class="tips-col">
+                                    <div class="tips-label do"><i class="fas fa-circle-check"></i> Do's</div>
+                                    <ul id="dosList" class="tips-list do-list"></ul>
+                                </div>
+                                <div class="tips-col">
+                                    <div class="tips-label dont"><i class="fas fa-circle-xmark"></i> Don'ts</div>
+                                    <ul id="dontsList" class="tips-list dont-list"></ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Products tab -->
+                        <div id="tab-products" class="tab-content">
+                            <div id="productsList" class="products-list"></div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /glass-card -->
+
+</div><!-- /main-container -->
+
+<script>
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let currentFile = null;
+let currentEntryId = null;
+let cameraStream = null;
+
+// ═══════════════════════════════════════════
+// VIEW HELPERS
+// ═══════════════════════════════════════════
+function showView(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+
+function resetToUpload() {
+    showView('uploadView');
+    currentFile = null;
+    currentEntryId = null;
+    document.getElementById('imageInput').value = '';
+    document.getElementById('skinTypeBadge').classList.add('hidden');
+    document.getElementById('confidenceSection').classList.add('hidden');
+    document.getElementById('resultDetail').classList.add('hidden');
+    document.getElementById('downloadBtn').classList.add('hidden');
+    document.getElementById('analyzeBtn').disabled = false;
+    document.getElementById('skinTypeDisplay').textContent = '—';
+    document.getElementById('skinDesc').textContent = '';
+    document.getElementById('statusDot').className = 'dot';
+    document.getElementById('statusText').textContent = 'Ready to Analyze';
+}
+
+// ═══════════════════════════════════════════
+// FILE UPLOAD
+// ═══════════════════════════════════════════
+document.getElementById('imageInput').addEventListener('change', function() {
+    if (this.files && this.files[0]) {
+        currentFile = this.files[0];
+        loadImagePreview(this.files[0]);
+    }
+});
+
+function loadImagePreview(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+        document.getElementById('previewImg').src = e.target.result;
+        showView('resultView');
+        document.getElementById('resultDetail').classList.add('hidden');
+        document.getElementById('confidenceSection').classList.add('hidden');
+        document.getElementById('skinTypeBadge').classList.add('hidden');
+        document.getElementById('downloadBtn').classList.add('hidden');
+        document.getElementById('skinTypeDisplay').textContent = '—';
+        document.getElementById('skinDesc').textContent = '';
+        document.getElementById('statusText').textContent = 'Ready to Analyze';
+        document.getElementById('statusDot').className = 'dot';
+        document.getElementById('analyzeBtn').disabled = false;
+        document.getElementById('resultTimestamp').textContent = '';
+    };
+    reader.readAsDataURL(file);
+}
+
+// ═══════════════════════════════════════════
+// CAMERA
+// ═══════════════════════════════════════════
+async function openCamera() {
+    try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+        document.getElementById('cameraVideo').srcObject = cameraStream;
+        document.getElementById('cameraModal').classList.remove('hidden');
+    } catch (err) {
+        alert('Camera access denied. Please allow camera permission.');
+    }
+}
+
+function closeCamera() {
+    if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+    document.getElementById('cameraModal').classList.add('hidden');
+}
+
+function capturePhoto() {
+    const video = document.getElementById('cameraVideo');
+    const canvas = document.getElementById('cameraCanvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    canvas.toBlob(blob => {
+        currentFile = new File([blob], 'camera_capture.jpg', { type: 'image/jpeg' });
+        loadImagePreview(currentFile);
+        closeCamera();
+    }, 'image/jpeg', 0.92);
+}
+
+// ═══════════════════════════════════════════
+// ANALYZE
+// ═══════════════════════════════════════════
+async function analyzeImage() {
+    if (!currentFile) return;
+
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const scanLine = document.getElementById('scanLine');
+    const statusText = document.getElementById('statusText');
+    const statusDot = document.getElementById('statusDot');
+
+    analyzeBtn.disabled = true;
+    statusText.textContent = 'Analyzing...';
+    statusDot.className = 'dot analyzing';
+    scanLine.style.display = 'block';
+
+    const formData = new FormData();
+    formData.append('image', currentFile);
+
+    try {
+        const res = await fetch('/predict', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        if (data.error) { statusText.textContent = 'Error: ' + data.error; return; }
+
+        currentEntryId = data.id;
+        populateResults(data);
+
+    } catch (err) {
+        statusText.textContent = 'Connection error';
+        console.error(err);
+    } finally {
+        scanLine.style.display = 'none';
+        analyzeBtn.disabled = false;
+    }
+}
+
+// ═══════════════════════════════════════════
+// POPULATE RESULTS
+// ═══════════════════════════════════════════
+const skinColors = {
+    Oily: '#f59e0b',
+    Dry: '#60a5fa',
+    Normal: '#34d399',
+    Combination: '#a78bfa'
+};
+
+function populateResults(data) {
+    const { skin_type, confidence, products, tips, timestamp } = data;
+    const color = skinColors[skin_type] || '#ff4d6d';
+
+    // Header
+    document.getElementById('skinTypeDisplay').textContent = skin_type + ' Skin';
+    document.getElementById('skinDesc').textContent = tips.description;
+    document.getElementById('statusText').textContent = 'Analysis Complete';
+    document.getElementById('statusDot').className = 'dot done';
+    document.getElementById('resultTimestamp').textContent = timestamp;
+
+    // Badge
+    const badge = document.getElementById('skinTypeBadge');
+    badge.textContent = skin_type;
+    badge.style.background = color;
+    badge.classList.remove('hidden');
+
+    // Confidence bars
+    const barsContainer = document.getElementById('confidenceBars');
+    barsContainer.innerHTML = '';
+    Object.entries(confidence).sort((a, b) => b[1] - a[1]).forEach(([type, pct]) => {
+        const c = skinColors[type] || '#ff4d6d';
+        barsContainer.innerHTML += `
+            <div class="bar-row">
+                <span class="bar-label">${type}</span>
+                <div class="bar-track">
+                    <div class="bar-fill" style="width:${pct}%;background:${c}"></div>
+                </div>
+                <span class="bar-pct">${pct}%</span>
+            </div>`;
+    });
+    document.getElementById('confidenceSection').classList.remove('hidden');
+
+    // Routine
+    const morList = document.getElementById('morningRoutine');
+    const niList = document.getElementById('nightRoutine');
+    morList.innerHTML = tips.routine.morning.map(s => `<li><i class="fas fa-circle-dot"></i>${s}</li>`).join('');
+    niList.innerHTML = tips.routine.night.map(s => `<li><i class="fas fa-circle-dot"></i>${s}</li>`).join('');
+
+    // Tips
+    document.getElementById('dosList').innerHTML = tips.dos.map(d => `<li><i class="fas fa-check"></i>${d}</li>`).join('');
+    document.getElementById('dontsList').innerHTML = tips.donts.map(d => `<li><i class="fas fa-xmark"></i>${d}</li>`).join('');
+
+    // Products
+    const pList = document.getElementById('productsList');
+    pList.innerHTML = products.map(p => `
+        <div class="product-card">
+            <div class="product-top">
+                <div>
+                    <div class="product-name">${p.name}</div>
+                    <div class="product-brand">${p.brand} · ${p.type}</div>
+                </div>
+                <span class="product-badge">${p.badge}</span>
+            </div>
+            <p class="product-why">${p.why}</p>
+        </div>`).join('');
+
+    document.getElementById('resultDetail').classList.remove('hidden');
+    document.getElementById('downloadBtn').classList.remove('hidden');
+    switchTab('routine');
+}
+
+// ═══════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════
+function switchTab(name) {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+        const tabs = ['routine', 'tips', 'products'];
+        t.classList.toggle('active', tabs[i] === name);
+    });
+    document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ═══════════════════════════════════════════
+// DOWNLOAD REPORT
+// ═══════════════════════════════════════════
+function downloadReport() {
+    if (!currentEntryId) return;
+    window.open(`/report/${currentEntryId}`, '_blank');
+}
+
+// ═══════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════
+function openHistory() {
+    loadHistory();
+    document.getElementById('historyDrawer').classList.add('open');
+    document.getElementById('historyOverlay').classList.add('open');
+}
+
+function closeHistory() {
+    document.getElementById('historyDrawer').classList.remove('open');
+    document.getElementById('historyOverlay').classList.remove('open');
+}
+
+async function loadHistory() {
+    const list = document.getElementById('historyList');
+    list.innerHTML = '<div class="loading-history"><i class="fas fa-spinner fa-spin"></i> Loading...</div>';
+    try {
+        const res = await fetch('/history');
+        const history = await res.json();
+        if (!history.length) {
+            list.innerHTML = '<div class="empty-history"><i class="fas fa-image"></i><p>No analyses yet</p></div>';
+            return;
+        }
+        list.innerHTML = history.map(e => `
+            <div class="history-item" id="hist-${e.id}">
+                <img src="/static/${e.image_path}" alt="${e.skin_type}" onclick="viewHistoryEntry('${e.id}')">
+                <div class="history-info" onclick="viewHistoryEntry('${e.id}')">
+                    <div class="history-skin-type" style="color:${skinColors[e.skin_type]}">${e.skin_type} Skin</div>
+                    <div class="history-conf">${e.confidence[e.skin_type]}% confidence</div>
+                    <div class="history-date">${e.timestamp}</div>
+                </div>
+                <div class="history-actions">
+                    <button onclick="downloadHistoryReport('${e.id}')" title="Download Report"><i class="fas fa-file-arrow-down"></i></button>
+                    <button onclick="deleteHistory('${e.id}')" class="del-btn" title="Delete"><i class="fas fa-trash"></i></button>
+                </div>
+            </div>`).join('');
+    } catch (err) {
+        list.innerHTML = '<div class="empty-history"><p>Failed to load history</p></div>';
+    }
+}
+
+async function deleteHistory(id) {
+    if (!confirm('Delete this analysis?')) return;
+    await fetch(`/history/${id}`, { method: 'DELETE' });
+    document.getElementById(`hist-${id}`)?.remove();
+    const list = document.getElementById('historyList');
+    if (!list.children.length) {
+        list.innerHTML = '<div class="empty-history"><i class="fas fa-image"></i><p>No analyses yet</p></div>';
+    }
+}
+
+function downloadHistoryReport(id) {
+    window.open(`/report/${id}`, '_blank');
+}
+
+function viewHistoryEntry(id) {
+    closeHistory();
+    // Just open report for now
+    window.open(`/report/${id}`, '_blank');
+}
+</script>
+</body>
+</html>
