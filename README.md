@@ -11,17 +11,6 @@ SkinSense AI is a web-based skin analysis tool that classifies skin type (Oily, 
 - History of past analyses
 - Download analysis report
 
-## Project Structure
-projects--main/
-├── dataset/ # Training, validation, and test datasets
-├── model/ # Trained model & training curves
-├── static/ # CSS & uploaded history images
-├── templates/ # HTML templates
-├── history.json # Analysis history
-├── app.py # Flask application
-├── train_model.py # Model training script
-├── venv/ # Python virtual environment
-
 
 
 ## Setup & Installation
